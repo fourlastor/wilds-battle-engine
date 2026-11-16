@@ -78,7 +78,7 @@ tooltips describe engine behaviour, so check them against `crates/wilds-battle-e
 when the engine changes.
 
 **Opening built-in moves.** Plain built-ins are converted to blocks from the engine's own
-description of them. Twelve original scripted moves are rebuilt by hand in
+description of them. 80 scripted moves are rebuilt by hand in
 `src/blocks/library.ts`. Other scripted moves appear as "Lua file" in the catalog
 and are edited in `moves/`; they can still participate in test battles. Filename
 slugs use hyphens, while existing runtime IDs retain underscores for saved-project
@@ -93,11 +93,12 @@ and repeats your choices, so only the edit changes the outcome.
 ## Checks
 
 - `npm run test:engine` loads the wasm engine in Node and plays a short battle.
-- `npm run test:blocks` rebuilds all block-editable built-in moves (currently 298) and plays 42,944 seeded
+- `npm run test:blocks` rebuilds all block-editable built-in moves (currently 363) and plays 52,304 seeded
   battles, comparing every event and the final state against the original Lua files, for both the
-  clean and the marked-up output. It explicitly reports the 250 Lua-only definitions
+  clean and the marked-up output. It explicitly reports the 390 Lua-only definitions
   without block recipes; the Rust catalog tests execute those files.
-  `PARITY_BREAK=tackle npm run test:blocks` proves the check bites.
+  `PARITY_BREAK=tackle npm run test:blocks` proves the check bites, and
+  `PARITY_ONLY=acid,growl npm run test:blocks` checks only the moves listed.
 - `npm run test:reference` checks that every block of the palette is on the "All blocks" page with
   an explanation and a line, and plays short battles to confirm that the blocks do what their words
   say: who a block acts on, what waits for the move to get through, effects and their rules, marks,

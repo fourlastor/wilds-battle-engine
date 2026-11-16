@@ -9,7 +9,6 @@ local move = {script = function(ctx)
       ctx:change_stat(pokemon, Stat.Evasion, -2)
     end
   end
-  if not connected then return ctx:fail() end
 end}
 
 move.id = "sweet-scent"

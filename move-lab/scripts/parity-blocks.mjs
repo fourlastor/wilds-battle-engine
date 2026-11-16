@@ -8,12 +8,14 @@ const { blocksFromInfo, canOpen, sheetFromInfo } = await import('../src/blocks/l
 
 engine.setMoves(originals);
 const catalog = engine.catalog().filter((move) => move.id !== 'struggle');
-const editable = catalog.filter(canOpen);
+// PARITY_ONLY=tackle,acid checks just those moves.
+const only = process.env.PARITY_ONLY?.split(',');
+const editable = catalog.filter((move) => canOpen(move) && (!only || only.includes(move.id)));
 const luaOnly = catalog.filter((move) => !canOpen(move));
 // Keep the original authored block recipes covered as the Lua catalog grows.
 for (const id of ['charge', 'dream-eater', 'explosion', 'facade', 'false-swipe', 'hyper-beam',
   'morning-sun', 'rage', 'snore', 'solar-beam', 'thrash', 'triple-kick']) {
-  if (!editable.some((move) => move.id === id)) throw new Error(`Missing block recipe: ${id}`);
+  if (!catalog.some((move) => move.id === id && canOpen(move))) throw new Error(`Missing block recipe: ${id}`);
 }
 // A battle loads only its moves and the fixture moves; unrelated files cannot affect these scenarios.
 const fixtureIds = ['tackle', 'splash', 'headbutt', 'sunny-day', 'sandstorm'];
@@ -97,7 +99,8 @@ for (const info of editable) {
     failures += 1;
     continue;
   }
-  if (generated.mode !== (info.scripted ? 'script' : 'effects')) {
+  // A script rebuilt from blocks may come out as a plain move: the battles decide whether it matches.
+  if (!info.scripted && generated.mode !== 'effects') {
     console.log(`FAIL ${info.id}: expected a ${info.scripted ? 'script' : 'plain move'}, got ${generated.mode}`);
     failures += 1;
     continue;

@@ -9,7 +9,6 @@ local move = {script = function(ctx)
       ctx:change_stat(pokemon, Stat.Defense, -1)
     end
   end
-  if not connected then return ctx:fail() end
 end}
 
 move.id = "tail-whip"

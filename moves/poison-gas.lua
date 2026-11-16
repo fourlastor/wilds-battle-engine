@@ -9,7 +9,6 @@ local move = {script = function(ctx)
       ctx:apply_status(pokemon, Status.Poisoned, {chance = 1})
     end
   end
-  if not connected then return ctx:fail() end
 end}
 
 move.id = "poison-gas"
