@@ -42,7 +42,7 @@ const STATUS_IS_MENU: Menu = [
 ];
 const WEATHER_MENU: Menu = [['harsh sunlight', 'Sun'], ['a sandstorm', 'Sandstorm'], ['rain', 'Rain'], ['hail', 'Hail']];
 const WEATHER_IS_MENU: Menu = [
-  ['sunny', 'Sun'], ['a sandstorm', 'Sandstorm'], ['rainy', 'Rain'], ['hail', 'Hail'], ['clear', 'None'],
+  ['sunny', 'Sun'], ['a sandstorm', 'Sandstorm'], ['rainy', 'Rain'], ['hail', 'Hail'], ['clear', 'None'], ['strong winds', 'StrongWinds'],
 ];
 const WHO_MENU: Menu = [['the user', 'user'], ['the target', 'target'], ['that Pokémon', 'each']];
 /** Who can flinch: the user has always moved by then. */
@@ -304,6 +304,7 @@ const OPTIONS: Record<string, OptionSpec[]> = {
   ],
   mlab_heal: [{ key: 'quiet', menu: 'no message', build: (input) => input.appendField('without a message') }],
   mlab_status: [
+    { key: 'fails', menu: 'fail the move if nothing changes', build: (input) => input.appendField('and the move fails if nothing changes') },
     { key: 'replace', menu: 'replace another status', build: (input) => input.appendField('even over another status') },
     { key: 'announce', menu: 'say when it does not work', build: (input) => input.appendField('saying so when it does not work') },
   ],
@@ -320,6 +321,7 @@ const OPTIONS: Record<string, OptionSpec[]> = {
     { key: 'double', menu: 'double the power each turn', build: (input) => input.appendField('doubling the power each turn') },
   ],
   mlab_stats: [
+    { key: 'fails', menu: 'fail the move if nothing changes', build: (input) => input.appendField('and the move fails if nothing changes') },
     {
       key: 'stat',
       menu: 'another stat',
@@ -338,6 +340,7 @@ const OPTIONS: Record<string, OptionSpec[]> = {
     },
   ],
   mlab_effect: [
+    { key: 'fails', menu: 'fail the move if nothing changes', build: (input) => input.appendField('and the move fails if nothing changes') },
     { key: 'forever', menu: 'last until it is removed', build: (input) => input.appendField('lasting until it is removed') },
     {
       key: 'group',
@@ -358,6 +361,15 @@ const OPTIONS: Record<string, OptionSpec[]> = {
       build: (input) => input.appendField('for').appendField(new Blockly.FieldNumber(2, 1, 99, 1), 'TURNS').appendField('turns, counting this one'),
     },
   ],
+  mlab_cure: [
+    { key: 'fails', menu: 'fail the move if nothing changes', build: (input) => input.appendField('and the move fails if nothing changes') },
+  ],
+  mlab_suppress_ability: [
+    { key: 'fails', menu: 'fail the move if nothing changes', build: (input) => input.appendField('and the move fails if nothing changes') },
+  ],
+  mlab_rule_trapped: [
+    { key: 'by_user', menu: 'only while the user stays', build: (input) => input.appendField('while the user stays in battle') },
+  ],
   mlab_rule_damage: [
     {
       key: 'except',
@@ -372,6 +384,8 @@ const OPTIONS: Record<string, OptionSpec[]> = {
   mlab_rule_damage_taken: [
     MOVE_TYPE_OPTION,
     { key: 'not_on_crit', menu: 'not on critical hits', build: (input) => input.appendField('except from critical hits') },
+    { key: 'doubles', menu: 'weaker with several Pokémon', build: (input) => input.appendField('or × 0.67 with several Pokémon on the side') },
+    { key: 'screen', menu: 'count as a screen', build: (input) => input.appendField('as a screen') },
   ],
   mlab_rule_damage_dealt: [MOVE_TYPE_OPTION],
   mlab_rule_block_status: [{ key: 'confusion', menu: 'block confusion too', build: (input) => input.appendField('nor be confused') }],
@@ -482,6 +496,8 @@ const TIPS: Record<string, string> = {
   mlab_hurry: 'Everyone else who chose this same move this turn acts right after the user, in their usual order.',
   mlab_sure:
     'The blocks inside do not check whether the move gets through: no protection, hiding place or miss stops them. Use it for effects that always work, like Haze or Heal Bell.',
+  mlab_reaches_through:
+    'True if the move gets through to that Pokémon, checking hiding and accuracy now but not protection, as moves that go through Protect do. The next “deal damage” on it follows the answer.',
   mlab_if_reaches:
     'True if the move gets through to that Pokémon. After a “deal damage” block it tells whether that hit landed. Otherwise it makes the usual checks now, once: protection, hiding, then accuracy.',
 
@@ -588,6 +604,8 @@ const WITH_OPTIONS: Record<string, object> = {
     ...statement,
     style: 'heal_blocks',
   },
+  mlab_cure: { message0: 'cure %1 of %2', args0: [dropdown('WHO', WHO_MENU), dropdown('STATUS', CURE_STATUS_MENU)], ...statement, style: 'status_blocks' },
+  mlab_suppress_ability: { message0: 'suppress %1 ability', args0: [dropdown('WHO', WHOSE_MENU)], ...statement, style: 'trait_blocks' },
   mlab_status: {
     message0: 'give %1 %2 %3 % of the time',
     args0: [dropdown('WHO', [WHO_MENU[1], WHO_MENU[0], WHO_MENU[2]]), dropdown('STATUS', GIVE_STATUS_MENU), pct('CHANCE', 100)],
@@ -625,6 +643,7 @@ const WITH_OPTIONS: Record<string, object> = {
     style: 'effect_blocks',
   },
   mlab_rule_damage: { message0: 'loses %1 % of max HP each turn', args0: [pct('PERCENT', 12.5)], ...rule },
+  mlab_rule_trapped: { message0: 'cannot leave the battle', ...rule },
   mlab_rule_heal: { message0: 'regains %1 % of max HP each turn', args0: [pct('PERCENT', 6.25)], ...rule },
   mlab_rule_drain: {
     message0: 'has %1 % of max HP drained %2 by %3 each turn',
@@ -705,7 +724,6 @@ const PLAIN: object[] = [
   },
   { type: 'mlab_bind', message0: 'trap the target for a few turns', ...statement, style: 'status_blocks' },
   { type: 'mlab_protect', message0: 'protect the user this turn', ...statement, style: 'status_blocks' },
-  { type: 'mlab_cure', message0: 'cure %1 of %2', args0: [dropdown('WHO', WHO_MENU), dropdown('STATUS', CURE_STATUS_MENU)], ...statement, style: 'status_blocks' },
   { type: 'mlab_free', message0: 'free the user from trapping moves', ...statement, style: 'status_blocks' },
   { type: 'mlab_break_protect', message0: 'lift the target’s protection', ...statement, style: 'status_blocks' },
 
@@ -738,7 +756,6 @@ const PLAIN: object[] = [
   { type: 'mlab_rule_effect_chance', message0: 'has the chances of its moves’ %1 extra effects × %2', args0: [endRow, times('FACTOR', 2)], ...rule },
   { type: 'mlab_rule_move_type', message0: 'uses %1 moves as %2 moves', args0: [dropdown('FROM', TYPE_MENU), dropdown('TO', TYPE_MENU)], ...rule },
   { type: 'mlab_rule_grounded', message0: 'can be hit by Ground moves', ...rule },
-  { type: 'mlab_rule_trapped', message0: 'cannot leave the battle', ...rule },
   { type: 'mlab_rule_endure', message0: 'survives any hit with 1 HP', ...rule },
   { type: 'mlab_rule_always_hit', message0: 'cannot miss %1', args0: [dropdown('AGAINST', [['anyone', 'any'], ['the target', 'target'], ['that Pokémon', 'each']])], ...rule },
   { type: 'mlab_rule_without_type', message0: 'loses its %1 type', args0: [dropdown('TYPE', TYPE_MENU)], ...rule },
@@ -768,6 +785,13 @@ const PLAIN: object[] = [
     style: 'turn_blocks',
   },
   { type: 'mlab_if_reaches', message0: 'the move reaches %1', args0: [dropdown('WHO', [WHO_MENU[1], WHO_MENU[2]])], output: 'Boolean', style: 'turn_blocks' },
+  {
+    type: 'mlab_reaches_through',
+    message0: 'the move reaches %1 even through protection',
+    args0: [dropdown('WHO', [WHO_MENU[1], WHO_MENU[2]])],
+    output: 'Boolean',
+    style: 'turn_blocks',
+  },
 
   // Logic
   { type: 'mlab_if', message0: 'if %1 then', args0: [input('COND', 'Boolean')], message1: '%1', args1: [body('DO')], ...statement, style: 'logic_blocks' },
@@ -866,7 +890,7 @@ const PLAIN: object[] = [
         ['is hiding', 'hidden'], ['is in the air', 'Air'], ['is underground', 'Underground'], ['is underwater', 'Underwater'],
         ['holds an item', 'item'], ['has an ability', 'ability'],
         ['is male', 'Male'], ['is female', 'Female'], ['has no gender', 'Genderless'],
-        ['has fainted', 'fainted'], ['is on the user’s side', 'ally'],
+        ['has fainted', 'fainted'], ['is on the user’s side', 'ally'], ['is held by a trapping move', 'linked_trap'],
       ]),
     ],
     output: 'Boolean',
@@ -897,7 +921,7 @@ const PLAIN: object[] = [
   {
     type: 'mlab_hit_landed',
     message0: 'the last hit %1',
-    args0: [dropdown('RESULT', [['landed', 'hit'], ['was a critical hit', 'critical'], ['knocked out its target', 'fainted'], ['was blocked by protection', 'blocked'], ['had no effect', 'immune']])],
+    args0: [dropdown('RESULT', [['landed', 'hit'], ['was a critical hit', 'critical'], ['knocked out its target', 'fainted'], ['was blocked by protection', 'blocked'], ['had no effect', 'immune'], ['hit a substitute', 'substitute']])],
     output: 'Boolean',
     ...info,
   },
@@ -920,7 +944,6 @@ const PLAIN: object[] = [
   { type: 'mlab_steal_item', message0: 'the user takes the target’s item', ...statement, style: 'trait_blocks' },
   { type: 'mlab_take_item', message0: 'remove %1 item', args0: [dropdown('WHO', WHOSE_MENU)], ...statement, style: 'trait_blocks' },
   { type: 'mlab_give_item', message0: 'give %1 the item %2', args0: [dropdown('WHO', WHO_MENU), word('ITEM', 'oran_berry')], ...statement, style: 'trait_blocks' },
-  { type: 'mlab_suppress_ability', message0: 'suppress %1 ability', args0: [dropdown('WHO', WHOSE_MENU)], ...statement, style: 'trait_blocks' },
   { type: 'mlab_set_type', message0: '%1 becomes a %2 type', args0: [dropdown('WHO', WHO_MENU), input('TYPE', 'Type')], ...statement, style: 'trait_blocks' },
   { type: 'mlab_lose_type', message0: '%1 loses its %2 type', args0: [dropdown('WHO', WHO_MENU), dropdown('TYPE', TYPE_MENU)], ...statement, style: 'trait_blocks' },
   { type: 'mlab_set_weight', message0: 'set %1 weight to %2 kg', args0: [dropdown('WHO', WHOSE_MENU), input('WEIGHT', 'Number')], ...statement, style: 'trait_blocks' },

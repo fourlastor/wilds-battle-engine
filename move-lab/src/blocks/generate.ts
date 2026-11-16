@@ -83,7 +83,7 @@ const REACTION_STATEMENTS = new Set([
   'mlab_payout', 'mlab_if', 'mlab_if_else', 'mlab_repeat', 'mlab_for_each', 'mlab_sure', 'mlab_stop',
 ]);
 const TURN_START_STATEMENTS = new Set(['mlab_watch_hits', 'mlab_protect']);
-const REACTION_BANNED_VALUES = new Set(['mlab_if_reaches']);
+const REACTION_BANNED_VALUES = new Set(['mlab_if_reaches', 'mlab_reaches_through']);
 
 // ---------------------------------------------------------------------------
 // Small formatting helpers
@@ -257,6 +257,7 @@ const PLAIN_DAMAGE_OPTIONS = new Set(['recoil', 'drain', 'high_crit', 'always_cr
  * `target` is who the move is used on: the engine applies a plain move's effects to that Pokémon.
  */
 function effectForm(block: Blockly.Block, target: string): string | null {
+  if (hasOption(block, 'fails')) return null;
   const entry = (kind: string, ...fields: (string | false)[]) =>
     `{${[`kind = Effect.${kind}`, ...fields.filter((item): item is string => item !== false)].join(', ')}}`;
   switch (block.type) {
@@ -390,6 +391,11 @@ function shortName(block: Blockly.Block): string {
 const SURE_HIT = ['never_miss = true', 'ignore_protect = true', 'hits_hidden = true'];
 
 /** `result = ` in front of a hit when a block below asks about the last hit. */
+/** `call` as a line, or, with the option "the move fails if nothing changes", a check of what it returned. */
+function orFail(block: Blockly.Block, call: string): string {
+  return hasOption(block, 'fails') ? `if not ${call} then\n  return ctx:fail()\nend\n` : `${call}\n`;
+}
+
 function keep(): string {
   return pass.useResult ? 'result = ' : '';
 }
@@ -492,14 +498,14 @@ emit['mlab_status'] = (block) => {
   if (chance < 100) options.push(`chance = ${fraction(chance)}`);
   if (hasOption(block, 'replace')) options.push('replace = true');
   if (hasOption(block, 'announce')) options.push('announce_failure = true');
-  const call = `ctx:apply_status(${target}, ctx.Status.${field(block, 'STATUS')}${options.length ? `, {${options.join(', ')}}` : ''})\n`;
+  const call = orFail(block, `ctx:apply_status(${target}, ctx.Status.${field(block, 'STATUS')}${options.length ? `, {${options.join(', ')}}` : ''})`);
   return statement(block, gate(target, call));
 };
 
 emit['mlab_cure'] = (block) => {
   const target = who(block);
   const status = field(block, 'STATUS');
-  return statement(block, gate(target, `ctx:cure_status(${target}${status === 'Any' ? '' : `, ctx.Status.${status}`})\n`));
+  return statement(block, gate(target, orFail(block, `ctx:cure_status(${target}${status === 'Any' ? '' : `, ctx.Status.${status}`})`)));
 };
 
 emit['mlab_confuse_target'] = (block) => statement(block, gate('ctx.target', 'ctx:confuse(ctx.target)\n'));
@@ -516,8 +522,15 @@ emit['mlab_stats'] = (block) => {
   const target = who(block);
   const chance = hasOption(block, 'chance') ? fraction(fieldNumber(block, 'CHANCE')) : null;
   // The user's own stats without a chance keep the call the first script moves were written with.
-  const lines =
-    target === 'ctx.user' && chance === null
+  const fails = hasOption(block, 'fails');
+  // The move fails only when none of the rows changed anything.
+  const lines = fails
+    ? [
+        'local changed = false\n',
+        ...statRows(block).map(([stat, delta]) => `if (ctx:change_stat(${target}, ctx.Stat.${stat}, ${delta}) or 0) ~= 0 then\n  changed = true\nend\n`),
+        'if not changed then\n  return ctx:fail()\nend\n',
+      ]
+    : target === 'ctx.user' && chance === null
       ? statRows(block).map(([stat, delta]) => `ctx:change_self_stat(ctx.Stat.${stat}, ${delta})\n`)
       : statRows(block).map(([stat, delta]) => `ctx:change_stat(${target}, ctx.Stat.${stat}, ${delta})\n`);
   const changes = chance === null ? lines.join('') : `if ctx:effect_chance(${chance}) then\n${indent(lines.join(''))}end\n`;
@@ -580,7 +593,9 @@ function ruleTable(block: Blockly.Block): string {
       kind = 'DamageTaken';
       parts.push(`factor = ${num(fieldNumber(block, 'FACTOR'))}`);
       category();
+      if (hasOption(block, 'doubles')) parts.push('multi_battle_factor = 2732 / 4096');
       if (hasOption(block, 'not_on_crit')) parts.push('not_on_crit = true');
+      if (hasOption(block, 'screen')) parts.push('screen = true');
       break;
     case 'mlab_rule_damage_dealt':
       kind = 'DamageDealt';
@@ -612,6 +627,7 @@ function ruleTable(block: Blockly.Block): string {
       break;
     case 'mlab_rule_trapped':
       kind = 'Trapped';
+      if (hasOption(block, 'by_user')) parts.push('by = ctx.user');
       break;
     case 'mlab_rule_endure':
       kind = 'Endure';
@@ -647,7 +663,7 @@ emit['mlab_effect'] = (block) => {
     if (rule.isEnabled()) rules.push(ruleTable(rule));
   }
   if (rules.length) parts.push(`rules = {\n${indent(rules.map((rule) => `${rule},\n`).join(''))}}`);
-  const call = `ctx:start_effect(${place}, ${label(block, 'NAME')}${parts.length ? `, {${parts.join(', ')}}` : ''})\n`;
+  const call = orFail(block, `ctx:start_effect(${place}, ${label(block, 'NAME')}${parts.length ? `, {${parts.join(', ')}}` : ''})`);
   return statement(block, gate(scopeGate(block), call));
 };
 emit['mlab_end_effect'] = (block) => statement(block, gate(scopeGate(block), `ctx:end_effect(${scope(block)}, ${label(block, 'NAME')})\n`));
@@ -687,6 +703,7 @@ emit['mlab_sure'] = (block) => {
   pass.sure -= 1;
   return statement(block, `do\n${body}end\n`);
 };
+emit['mlab_reaches_through'] = (block) => [`ctx:try_hit(${who(block)}, {ignore_protect = true})`, Order.HIGH];
 emit['mlab_if_reaches'] = (block) => {
   const target = who(block);
   return [`ctx:reached(${target === 'ctx.target' ? '' : target})`, Order.HIGH];
@@ -847,6 +864,7 @@ emit['mlab_state_is'] = (block) => {
     case 'protected':
     case 'trapped':
     case 'fainted':
+    case 'linked_trap':
       return [`${subject}.${state}`, Order.HIGH];
     case 'hurt':
       return [`${subject}.hurt_this_turn`, Order.HIGH];
@@ -921,7 +939,7 @@ emit['mlab_give_item'] = (block) => {
 };
 emit['mlab_suppress_ability'] = (block) => {
   const target = who(block);
-  return statement(block, gate(target, `ctx:suppress_ability(${target})\n`));
+  return statement(block, gate(target, orFail(block, `ctx:suppress_ability(${target})`)));
 };
 emit['mlab_set_type'] = (block) => {
   const target = who(block);

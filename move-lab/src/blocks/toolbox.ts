@@ -123,6 +123,7 @@ export const CATEGORIES: ToolboxCategory[] = [
       block('mlab_hide'),
       block('mlab_unhide'),
       block('mlab_if_reaches'),
+      block('mlab_reaches_through'),
       block('mlab_sure'),
       block('mlab_on_turn_start'),
       block('mlab_watch_hits'),

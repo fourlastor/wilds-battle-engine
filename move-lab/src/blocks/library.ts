@@ -210,6 +210,54 @@ const minimizedStomp = () => [
   when(landed(), [make('mlab_flinch', { WHO: 'target', CHANCE: 30 })]),
 ];
 const powderStatus = (status: string): Authored => ({ main: [when(typeIs('target', 'Grass'), [make('mlab_fail')]), giveStatus('target', status)] });
+const all = (...conditions: BlockState[]) => conditions.reduce((a, b) => both(a, b));
+const reaches = (who: 'target' | 'each' = 'target') => make('mlab_if_reaches', { WHO: who });
+/** Stops the move here unless it gets through, as `if not ctx:try_hit(ctx.target) then return end`. */
+const unlessReached = (block = reaches()) => when(not(block), [make('mlab_stop')]);
+const exact = (amount: BlockState) => make('mlab_exact_damage', {}, { AMOUNT: plug(amount, 1) });
+const half = (who: 'user' | 'target') => minMax('MAX', num(1), plug(make('mlab_round', undefined, { A: plug(arith('DIVIDE', plug(fact(who, 'hp')), num(2))) })));
+/** Kept from leaving the battle while the user stays in. */
+const trapped = (who: 'target' | 'each') =>
+  make('mlab_effect', { SCOPE: who, NAME: 'trapped' }, { RULES: body([make('mlab_rule_trapped', undefined, undefined, ['by_user'])]) }, ['forever']);
+const free = (who: 'target' | 'each') =>
+  all(not(make('mlab_state_is', { WHO: who, STATE: 'fainted' })), not(make('mlab_state_is', { WHO: who, STATE: 'linked_trap' })), not(make('mlab_state_is', { WHO: 'user', STATE: 'fainted' })));
+const trapAfterHit = (power: number): Authored => ({ main: [damage(power), when(both(landed(), free('target')), [trapped('target')])] });
+const trapStatus = (reach: BlockState): Authored => ({
+  main: [unlessReached(reach), when(either(make('mlab_state_is', { WHO: 'target', STATE: 'linked_trap' }), effectOn('target', 'trapped')), [make('mlab_fail')]), trapped('target')],
+});
+/** Wrap, Fire Spin and the like: hold the target for 4 or 5 turns unless the hit landed on a substitute. */
+const binding = (strike: BlockState[]): Authored => ({ main: [...strike, when(both(landed(), not(landed('substitute'))), [make('mlab_bind')])] });
+const seeded = (scope: 'target') =>
+  make('mlab_effect', { SCOPE: scope, NAME: 'leech_seed' }, { RULES: body([make('mlab_rule_drain', { PERCENT: 12.5, TO: 'user' })]) }, ['forever']);
+const lockOn = (): Authored => ({
+  main: [
+    when(markHere('user', 'lock_on'), [make('mlab_fail')]),
+    unlessReached(),
+    make('mlab_effect', { SCOPE: 'user', NAME: 'lock_on', TURNS: 2 }, { RULES: body([make('mlab_rule_always_hit', { AGAINST: 'target' })]) }),
+  ],
+});
+const screensDown = (power: number): Authored => ({
+  main: [unlessReached(), ...['reflect', 'light_screen', 'aurora_veil'].map((name) => make('mlab_end_effect', { NAME: name, SCOPE: 'target_side' })), damage(power)],
+});
+/** A block with the option "the move fails if nothing changes". */
+const orFail = (block: BlockState): BlockState => {
+  const options = (block.extraState as { options?: string[] } | undefined)?.options ?? [];
+  return { ...block, extraState: { options: [...options, 'fails'] } };
+};
+/** Reflect and Light Screen: × 0.5 damage from one kind of move for 5 turns, a little less with several Pokémon. */
+const screen = (name: string, category: string, asScreen: boolean) =>
+  make('mlab_effect', { SCOPE: 'user_side', NAME: name, TURNS: 5 }, {
+    RULES: body([make('mlab_rule_damage_taken', { FACTOR: 0.5, CATEGORY: category }, undefined, ['doubles', 'not_on_crit', ...(asScreen ? ['screen'] : [])])]),
+  });
+const allStats = ['Attack', 'Defense', 'SpAttack', 'SpDefense', 'Speed'];
+/** Moonlight and Synthesis: half the user's HP in clear weather or strong winds, two thirds in sun, a quarter otherwise. */
+const sunHeal = (): Authored => ({
+  main: [
+    when(compare(plug(fact('user', 'hp')), 'EQ', plug(fact('user', 'max_hp'))), [make('mlab_fail')]),
+    whenElse(either(weatherIs('IS', 'None'), weatherIs('IS', 'StrongWinds')), [restore('user', 50)], [whenElse(weatherIs('IS', 'Sun'), [restore('user', 66.67)], [restore('user', 25)])]),
+    make('mlab_message', { TEXT: '{user} regained health!' }),
+  ],
+});
 /** One power or another, as the original's `cond and a or b`. */
 /** 150 power scaled by the user's share of HP, at least 1. */
 const byHp = () =>
@@ -595,6 +643,124 @@ const SCRIPTED: Record<string, () => Authored> = {
     ],
   }),
   punishment: () => ({ main: punishment() }),
+  wrap: () => binding([damage(15)]),
+  clamp: () => binding([damage(35)]),
+  'fire-spin': () => binding([damage(35)]),
+  'sand-tomb': () => binding([damage(35)]),
+  'snap-trap': () => binding([damage(35)]),
+  infestation: () => binding([damage(20)]),
+  'thunder-cage': () => binding([damage(80)]),
+  'magma-storm': () => binding([damage(100)]),
+  whirlpool: () =>
+    binding([
+      whenElse(
+        make('mlab_state_is', { WHO: 'target', STATE: 'Underwater' }),
+        [make('mlab_damage', { REACH: 'Underwater' }, { POWER: num(70) }, ['reach'])],
+        [make('mlab_damage', { REACH: 'Underwater' }, { POWER: num(35) }, ['reach'])],
+      ),
+    ]),
+  'mean-look': () => trapStatus(make('mlab_reaches_through', { WHO: 'target' })),
+  block: () => trapStatus(make('mlab_reaches_through', { WHO: 'target' })),
+  'spider-web': () => trapStatus(reaches()),
+  'anchor-shot': () => trapAfterHit(80),
+  'spirit-shackle': () => trapAfterHit(80),
+  'thousand-waves': () => ({
+    main: [damage(90), make('mlab_for_each', { GROUP: 'targets' }, { DO: body([when(both(reaches('each'), free('each')), [trapped('each')])]) })],
+  }),
+  'brick-break': () => screensDown(75),
+  'psychic-fangs': () => screensDown(85),
+  'super-fang': () => ({ main: [exact(half('target'))] }),
+  'natures-madness': () => ({ main: [exact(half('target'))] }),
+  endeavor: () => ({
+    main: [
+      when(compare(plug(fact('user', 'hp')), 'GTE', plug(fact('target', 'hp'))), [make('mlab_fail')]),
+      exact(arith('MINUS', plug(fact('target', 'hp')), plug(fact('user', 'hp')))),
+    ],
+  }),
+  'final-gambit': () => ({ main: [exact(fact('user', 'hp')), when(landed(), [make('mlab_faint_user')])] }),
+  psywave: () => ({
+    main: [
+      exact(
+        minMax('MAX', num(1), plug(make('mlab_round', undefined, {
+          A: plug(arith('DIVIDE', plug(arith('MULTIPLY', plug(make('mlab_random', undefined, { FROM: num(50), TO: num(150) })), plug(fact('user', 'level')))), num(100))),
+        }))),
+      ),
+    ],
+  }),
+  memento: () => ({ main: [unlessReached(), stats('target', [['Attack', -2], ['SpAttack', -2]]), make('mlab_faint_user')] }),
+  'leech-seed': () => ({ main: [unlessReached(), when(typeIs('target', 'Grass'), [make('mlab_fail')]), when(effectOn('target', 'leech_seed'), [make('mlab_fail')]), seeded('target')] }),
+  'lock-on': () => lockOn(),
+  'mind-reader': () => lockOn(),
+  'sappy-seed': () => ({
+    main: [
+      unlessReached(),
+      damage(100),
+      when(all(landed(), not(landed('substitute')), not(make('mlab_state_is', { WHO: 'target', STATE: 'fainted' })), not(typeIs('target', 'Grass'))), [seeded('target')]),
+    ],
+  }),
+  'gastro-acid': () => ({ main: [unlessReached(), orFail(make('mlab_suppress_ability', { WHO: 'target' }))] }),
+  decorate: () => ({ main: [unlessReached(make('mlab_reaches_through', { WHO: 'target' })), orFail(stats('target', [['Attack', 2], ['SpAttack', 2]]))] }),
+  'shell-smash': () => ({ main: [orFail(stats('user', [['Defense', -1], ['SpDefense', -1], ['Attack', 2], ['SpAttack', 2], ['Speed', 2]]))] }),
+  'no-retreat': () => ({
+    main: [
+      when(markHere('user', 'no_retreat'), [make('mlab_fail')]),
+      orFail(stats('user', allStats.map((stat): [string, number] => [stat, 1]))),
+      when(not(make('mlab_state_is', { WHO: 'user', STATE: 'linked_trap' })), [
+        make('mlab_effect', { SCOPE: 'user', NAME: 'no_retreat' }, { RULES: body([make('mlab_rule_trapped')]) }, ['forever']),
+      ]),
+    ],
+  }),
+  'clangorous-soul': () => ({
+    main: [
+      when(
+        either(
+          compare(plug(fact('user', 'max_hp')), 'EQ', num(1)),
+          compare(plug(fact('user', 'hp')), 'LTE', plug(arith('DIVIDE', plug(arith('MULTIPLY', plug(fact('user', 'max_hp')), num(33))), num(100)))),
+        ),
+        [make('mlab_fail')],
+      ),
+      orFail(stats('user', allStats.map((stat): [string, number] => [stat, 1]))),
+      make('mlab_hurt', { WHO: 'user', UNIT: 'HP' }, {
+        AMOUNT: plug(minMax('MAX', num(1), plug(make('mlab_round', undefined, { A: plug(arith('DIVIDE', plug(arith('MULTIPLY', plug(fact('user', 'max_hp')), num(33))), num(100))) })))),
+      }),
+    ],
+  }),
+  reflect: () => ({ main: [orFail(screen('reflect', 'Physical', true))] }),
+  'light-screen': () => ({ main: [orFail(screen('light_screen', 'Special', true))] }),
+  'baddy-bad': () => ({ main: [damage(80), when(landed(), [screen('reflect', 'Physical', false)])] }),
+  'glitzy-glow': () => ({ main: [damage(80), when(landed(), [screen('light_screen', 'Special', false)])] }),
+  'plasma-fists': () => ({
+    main: [
+      damage(100),
+      when(landed(), [
+        make('mlab_effect', { SCOPE: 'field', NAME: 'ion_deluge', TURNS: 1 }, { RULES: body([make('mlab_rule_move_type', { FROM: 'Normal', TO: 'Electric' })]) }, ['restart']),
+        make('mlab_message', { TEXT: 'A deluge of ions showers the battlefield!' }),
+      ]),
+    ],
+  }),
+  'smack-down': () => ({
+    main: [
+      damage(50),
+      when(either(not(landed()), landed('substitute')), [make('mlab_stop')]),
+      make('mlab_end_effect', { NAME: 'magnet_rise', SCOPE: 'target' }),
+      make('mlab_end_effect', { NAME: 'telekinesis', SCOPE: 'target' }),
+      make('mlab_unhide', { WHO: 'target' }),
+      make('mlab_effect', { SCOPE: 'target', NAME: 'smacked_down' }, { RULES: body([make('mlab_rule_grounded')]) }, ['forever']),
+    ],
+  }),
+  'rapid-spin': () => ({
+    main: [
+      damage(50),
+      when(not(landed()), [make('mlab_stop')]),
+      stats('user', [['Speed', 1]]),
+      make('mlab_free'),
+      make('mlab_end_effect', { NAME: 'leech_seed', SCOPE: 'user' }),
+      ...['spikes', 'toxic_spikes', 'stealth_rock', 'sticky_web'].map((name) => make('mlab_end_effect', { NAME: name, SCOPE: 'user_side' })),
+    ],
+  }),
+  'heal-pulse': () => ({ main: [unlessReached(), when(compare(plug(fact('target', 'hp')), 'EQ', plug(fact('target', 'max_hp'))), [make('mlab_fail')]), restore('target', 50)] }),
+  moonlight: () => sunHeal(),
+  synthesis: () => sunHeal(),
   // Moves that do the same to each Pokémon they are aimed at.
   'arm-thrust': () => loop([make('mlab_multi_hit', { MIN: 2, MAX: 5, POWER: 15 })]),
   'astral-barrage': () => loop([damage(120, { only: 'each' })]),
