@@ -307,7 +307,7 @@ function effectForm(block: Blockly.Block, target: string): string | null {
     case 'mlab_protect':
       return entry('Protect');
     case 'mlab_stats': {
-      if (field(block, 'WHO') === 'each') return null;
+      if (field(block, 'WHO') === 'each' || statRows(block).some(([, delta]) => Math.abs(delta) > 6)) return null;
       const stages = statRows(block).map(([stat, delta]) => `[Stat.${stat}] = ${delta}`).join(', ');
       return entry(
         'Stats',
@@ -512,6 +512,8 @@ emit['mlab_confuse_target'] = (block) => statement(block, gate('ctx.target', 'ct
 emit['mlab_bind'] = (block) => statement(block, gate('ctx.target', 'ctx:bind(ctx.target)\n'));
 emit['mlab_flinch'] = (block) => {
   const chance = fraction(fieldNumber(block, 'CHANCE'));
+  // A sure flinch rolls no dice, as Fake Out's does.
+  if (chance === '1') return statement(block, gate(who(block), `ctx:flinch(${who(block)})\n`));
   if (field(block, 'WHO') !== 'each') return statement(block, gate('ctx.target', `ctx:flinch_target(${chance})\n`));
   const target = who(block);
   return statement(block, gate(target, `ctx:flinch(${target}, {chance = ${chance}})\n`));
@@ -530,7 +532,7 @@ emit['mlab_stats'] = (block) => {
         ...statRows(block).map(([stat, delta]) => `if (ctx:change_stat(${target}, ctx.Stat.${stat}, ${delta}) or 0) ~= 0 then\n  changed = true\nend\n`),
         'if not changed then\n  return ctx:fail()\nend\n',
       ]
-    : target === 'ctx.user' && chance === null
+    : target === 'ctx.user' && chance === null && statRows(block).every(([, delta]) => Math.abs(delta) <= 6)
       ? statRows(block).map(([stat, delta]) => `ctx:change_self_stat(ctx.Stat.${stat}, ${delta})\n`)
       : statRows(block).map(([stat, delta]) => `ctx:change_stat(${target}, ctx.Stat.${stat}, ${delta})\n`);
   const changes = chance === null ? lines.join('') : `if ctx:effect_chance(${chance}) then\n${indent(lines.join(''))}end\n`;
@@ -829,7 +831,8 @@ emit['mlab_chance'] = (block) => [`ctx:effect_chance(${fraction(fieldNumber(bloc
 emit['mlab_hp'] = (block) => {
   const fact = field(block, 'FACT') || 'hp';
   const subject = who(block);
-  if (fact === 'happiness') return [`(${subject}.happiness or 0)`, Order.ATOMIC];
+  // The built-in moves count a Pokémon with no happiness given as fully happy.
+  if (fact === 'happiness') return [`(${subject}.happiness or 255)`, Order.ATOMIC];
   if (fact === 'last_hit_damage') return [`(${subject}.last_hit and ${subject}.last_hit.damage or 0)`, Order.ATOMIC];
   return [`${subject}.${fact}`, Order.HIGH];
 };

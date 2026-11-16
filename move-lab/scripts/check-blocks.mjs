@@ -369,7 +369,7 @@ check('blocks inside “ignoring protection, hiding and accuracy” get through 
   assert.ok(through.state.foes[0].hp < 140);
   // Outside the block the same three wait for the move to get through, and it does not.
   const held = build('Selected', [poison(), strike(40), { type: 'mlab_flinch', fields: { CHANCE: 100 } }, message()]);
-  assert.match(held.lua, /if ctx:reached\(\) then\n\s+ctx:flinch_target\(1\)/);
+  assert.match(held.lua, /if ctx:reached\(\) then\n\s+ctx:flinch\(ctx\.target\)/);
   const stopped = playTurns(held, [mon('Ally', ['check'])], [mon('Foe', ['guard'])], 1, guarded);
   assert.equal(stopped.state.foes[0].status, null);
   assert.equal(stopped.state.foes[0].hp, 140);

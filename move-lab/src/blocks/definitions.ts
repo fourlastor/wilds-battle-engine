@@ -24,8 +24,8 @@ const BATTLE_STAT_MENU: Menu = [
 ];
 const STAT_MENU: Menu = [...BATTLE_STAT_MENU, ['Accuracy', 'Accuracy'], ['Evasion', 'Evasion']];
 const STAGE_MENU: Menu = [
-  ['+1', '1'], ['+2', '2'], ['+3', '3'], ['+4', '4'], ['+5', '5'], ['+6', '6'],
-  ['−1', '-1'], ['−2', '-2'], ['−3', '-3'], ['−4', '-4'], ['−5', '-5'], ['−6', '-6'],
+  ['+1', '1'], ['+2', '2'], ['+3', '3'], ['+4', '4'], ['+5', '5'], ['+6', '6'], ['all the way up', '12'],
+  ['−1', '-1'], ['−2', '-2'], ['−3', '-3'], ['−4', '-4'], ['−5', '-5'], ['−6', '-6'], ['all the way down', '-12'],
 ];
 const TYPE_MENU: Menu = TYPES.map((type) => [type, type]);
 const GIVE_STATUS_MENU: Menu = [

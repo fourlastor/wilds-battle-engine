@@ -258,6 +258,13 @@ const sunHeal = (): Authored => ({
     make('mlab_message', { TEXT: '{user} regained health!' }),
   ],
 });
+/** Return and its kin: power from happiness, as `math.max(1, math.floor(x * 2 / 5))`. */
+const byHappiness = (inverted: boolean) => {
+  const happiness = plug(fact('user', 'happiness'));
+  const amount = inverted ? plug(arith('MINUS', num(255), happiness)) : happiness;
+  const scaled = plug(arith('DIVIDE', plug(arith('MULTIPLY', amount, num(2))), num(5)));
+  return [damage(minMax('MAX', num(1), plug(make('mlab_round', undefined, { A: scaled }))))];
+};
 /** One power or another, as the original's `cond and a or b`. */
 /** 150 power scaled by the user's share of HP, at least 1. */
 const byHp = () =>
@@ -761,6 +768,27 @@ const SCRIPTED: Record<string, () => Authored> = {
   'heal-pulse': () => ({ main: [unlessReached(), when(compare(plug(fact('target', 'hp')), 'EQ', plug(fact('target', 'max_hp'))), [make('mlab_fail')]), restore('target', 50)] }),
   moonlight: () => sunHeal(),
   synthesis: () => sunHeal(),
+  'fake-out': () => ({ main: [when(not(make('mlab_first_turn_out')), [make('mlab_fail')]), damage(40), when(landed(), [make('mlab_flinch', { WHO: 'target', CHANCE: 100 })])] }),
+  'belly-drum': () => ({
+    main: [
+      when(
+        either(
+          compare(plug(fact('user', 'max_hp')), 'LTE', num(1)),
+          either(
+            compare(plug(fact('user', 'hp')), 'LTE', plug(arith('DIVIDE', plug(fact('user', 'max_hp')), num(2)))),
+            compare(plug(make('mlab_stage', { WHO: 'user', STAT: 'Attack' })), 'GTE', num(6)),
+          ),
+        ),
+        [make('mlab_fail')],
+      ),
+      make('mlab_hurt', { WHO: 'user', UNIT: 'HP' }, { AMOUNT: plug(make('mlab_round', undefined, { A: plug(arith('DIVIDE', plug(fact('user', 'max_hp')), num(2))) })) }),
+      stats('user', [['Attack', 12]]),
+    ],
+  }),
+  return: () => ({ main: byHappiness(false) }),
+  'pika-papow': () => ({ main: byHappiness(false) }),
+  'veevee-volley': () => ({ main: byHappiness(false) }),
+  frustration: () => ({ main: byHappiness(true) }),
   // Moves that do the same to each Pokémon they are aimed at.
   'arm-thrust': () => loop([make('mlab_multi_hit', { MIN: 2, MAX: 5, POWER: 15 })]),
   'astral-barrage': () => loop([damage(120, { only: 'each' })]),
