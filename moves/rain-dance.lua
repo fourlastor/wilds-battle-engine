@@ -4,7 +4,5 @@ return {
   category = Category.Status, pp = 5, accuracy = Accuracy.Always,
   priority = 0, target = Target.Field,
   flags = {"pressure_all"},
-  script = function(ctx)
-    if not ctx:set_weather(Weather.Rain, 5) then ctx:fail() end
-  end,
+  effects = {{kind = Effect.Weather, weather = Weather.Rain, turns = 5}},
 }

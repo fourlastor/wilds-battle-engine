@@ -5074,3 +5074,58 @@ fn parental_bond_scripted_secondaries_repeat_and_secret_power_waits_for_second_h
     assert_eq!(damage.len(), 2);
     assert!(status > damage[1]);
 }
+
+#[test]
+fn field_moves_ignore_the_foe_they_were_aimed_at() {
+    // A weather move is aimed at no one: the foe's absorbing ability or protection cannot stop it.
+    for (move_id, ability) in [
+        ("sunny-day", "flash-fire"),
+        ("rain-dance", "dry-skin"),
+        ("rain-dance", "water-absorb"),
+    ] {
+        let mut target = mon("Target", &["splash"]);
+        target.ability = Some(ability.into());
+        let mut battle = game(mon("User", &[move_id]), target, 0.5);
+        turn(&mut battle, move_id, "splash");
+        assert!(battle.weather().is_some(), "{move_id} against {ability}");
+    }
+    let mut battle = game(
+        mon("User", &["sunny-day"]),
+        mon("Target", &["protect"]),
+        0.5,
+    );
+    turn(&mut battle, "sunny-day", "protect");
+    assert!(battle.weather().is_some(), "sunny-day against protect");
+}
+
+#[test]
+fn weather_already_there_fails_once() {
+    for move_id in ["rain-dance", "hail", "sunny-day", "sandstorm"] {
+        let mut battle = game(mon("User", &[move_id]), mon("Target", &["splash"]), 0.5);
+        turn(&mut battle, move_id, "splash");
+        let events = turn(&mut battle, move_id, "splash");
+        let failures = events
+            .iter()
+            .filter(|event| format!("{event:?}").contains("But it failed!"))
+            .count();
+        assert_eq!(failures, 1, "{move_id}");
+    }
+}
+
+#[test]
+fn plain_moves_report_only_the_hp_a_knockout_takes() {
+    for move_id in ["tackle", "double-kick"] {
+        let mut target = mon("Target", &["splash"]);
+        target.hp = 3;
+        let mut battle = game(mon("User", &[move_id]), target, 0.5);
+        let events = turn(&mut battle, move_id, "splash");
+        let lost: Vec<u16> = events
+            .iter()
+            .filter_map(|event| match event {
+                BattleEvent::Damage { target, amount, .. } if target.side == Side::Foes => Some(*amount),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lost, vec![3], "{move_id}");
+    }
+}

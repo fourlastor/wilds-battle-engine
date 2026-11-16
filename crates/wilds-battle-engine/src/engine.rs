@@ -2416,11 +2416,14 @@ impl Battle {
         if !first_charge {
             self.announce(actor, target, &spec, events);
         }
-        if !first_charge && self.prankster_blocked(actor, target, &spec) {
+        // A field move aims at no one: the target it carries only says which side hazards land on,
+        // so nothing about that Pokémon can stop it. Magic Bounce still sends hazards back.
+        let aimed = self.move_target_kind(actor, &spec) != Target::Field;
+        if aimed && !first_charge && self.prankster_blocked(actor, target, &spec) {
             self.immune_message(target, events);
             return Ok(true);
         }
-        if !first_charge && self.priority_blocked(actor, target, &spec) {
+        if aimed && !first_charge && self.priority_blocked(actor, target, &spec) {
             events.push(say(
                 "{0} is protected from priority moves!",
                 [self.who(target)],
@@ -2428,7 +2431,10 @@ impl Battle {
             self.move_failed = true;
             return Ok(true);
         }
-        if !first_charge && self.guard_hit(actor, target, &spec, &Default::default(), events) {
+        if aimed
+            && !first_charge
+            && self.guard_hit(actor, target, &spec, &Default::default(), events)
+        {
             events.push(say("{0} was protected!", [self.who(target)]));
             self.move_failed = true;
             return Ok(true);
@@ -2436,14 +2442,8 @@ impl Battle {
         if !first_charge && self.reflect_move(actor, target, &spec, events)? {
             return Ok(true);
         }
-        if !(first_charge || self.hit_check(actor, target, &spec, false)) {
-            events.push(BattleEvent::Miss { actor, target });
-            events.push(say("{0}'s attack missed!", [self.who(actor)]));
-            self.move_failed = true;
-            self.clear_consecutive(actor);
-            return Ok(true);
-        }
-        if self.get(target).protected
+        if aimed
+            && self.get(target).protected
             && actor != target
             && !(spec.has_flag("contact") && self.has_ability(actor, "unseenfist"))
         {
@@ -2451,7 +2451,8 @@ impl Battle {
             self.move_failed = true;
             return Ok(true);
         }
-        if !first_charge
+        if aimed
+            && !first_charge
             && actor != target
             && let Some(place) = self.get(target).hidden()
             && !(spec.hits_hidden.contains(&place)
@@ -2464,7 +2465,15 @@ impl Battle {
             self.move_failed = true;
             return Ok(true);
         }
-        if !first_charge && self.ability_blocks_status_move(actor, target, &spec, events) {
+        // Accuracy is rolled once protection and hiding have let the move through, as scripts do.
+        if aimed && !(first_charge || self.hit_check(actor, target, &spec, false)) {
+            events.push(BattleEvent::Miss { actor, target });
+            events.push(say("{0}'s attack missed!", [self.who(actor)]));
+            self.move_failed = true;
+            self.clear_consecutive(actor);
+            return Ok(true);
+        }
+        if aimed && !first_charge && self.ability_blocks_status_move(actor, target, &spec, events) {
             return Ok(true);
         }
         let has_damage = spec.effects.iter().any(|e| {
@@ -2834,7 +2843,8 @@ impl Battle {
                     let amount = self.damage_from_move(
                         actor,
                         target,
-                        roll.amount,
+                        roll.amount
+                            .min(self.move_damage_limit(actor, target, spec, 0)),
                         &HitMeta::of(
                             spec,
                             spec.category,
@@ -2884,7 +2894,8 @@ impl Battle {
                         self.damage_from_move(
                             actor,
                             target,
-                            roll.amount,
+                            roll.amount
+                                .min(self.move_damage_limit(actor, target, spec, 0)),
                             &HitMeta::of(
                                 spec,
                                 spec.category,
@@ -3063,7 +3074,8 @@ impl Battle {
                         self.damage_from_move(
                             actor,
                             target,
-                            roll.amount,
+                            roll.amount
+                                .min(self.move_damage_limit(actor, target, spec, 0)),
                             &HitMeta::of(
                                 spec,
                                 spec.category,
@@ -3118,7 +3130,8 @@ impl Battle {
                     self.damage_from_move(
                         actor,
                         target,
-                        roll.amount,
+                        roll.amount
+                            .min(self.move_damage_limit(actor, target, spec, 0)),
                         &HitMeta::of(
                             spec,
                             spec.category,
