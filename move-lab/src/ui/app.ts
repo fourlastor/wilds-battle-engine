@@ -13,7 +13,7 @@ import { BUILTIN_FILES } from '../data/builtin.ts';
 import { Engine } from '../engine/engine.ts';
 import type { EngineSetup, MoveChoice, MoveInfo, SetupMon, SwitchChoice } from '../engine/engine.ts';
 import { DEFAULT_WEIGHT, findSpecies } from '../data/species.ts';
-import { HIDING_PLACES, CATEGORIES as MOVE_CATEGORIES, TYPES, TYPE_COLORS, clamp, slug, uid } from '../model.ts';
+import { HIDING_PLACES, CATEGORIES as MOVE_CATEGORIES, TYPES, TYPE_COLORS, clamp, moveId, slug, uid } from '../model.ts';
 import type { Category, MonSetup, MoveDoc } from '../model.ts';
 import { loadProject, saveProject } from '../store.ts';
 import type { Project } from '../store.ts';
@@ -27,7 +27,7 @@ import { defaultSetup, openSetup } from './setup.ts';
 interface Build {
   files: Record<string, string>;
   text: string;
-  trace: TraceSource;
+  trace: TraceSource | null;
   catalog: Map<string, MoveInfo>;
   /** Id of the edited move in this version; it changes when a new move is renamed. */
   editedId: string;
@@ -115,6 +115,13 @@ class App {
   private readonly blocklyEl = h('div', { class: 'blockly' });
   private readonly legendEl = h('div', { class: 'legend' });
   private readonly luaEl = h('section', { class: 'lua', 'aria-label': 'The move file' });
+  private readonly workEl = h('div', { class: 'work' });
+  /** The file itself, for moves written in Lua. */
+  private readonly codeInput = h('textarea', {
+    class: 'code-input', spellcheck: false, autocapitalize: 'off', autocomplete: 'off', 'aria-label': 'The move file, in Lua',
+  }) as HTMLTextAreaElement;
+  private readonly codeEl = h('div', { class: 'code', hidden: true }, this.codeInput);
+  private readonly undoButtons: HTMLElement[] = [];
   private readonly benchEl = h('aside', { class: 'bench', 'aria-label': 'Test battle' });
   private menuSearch = '';
 
@@ -127,6 +134,10 @@ class App {
     const stored = loadProject();
     if (stored) {
       this.project = stored;
+      // Moves made before ids took hyphens, which the engine now requires to match the file name.
+      const renamed = (id: string) => id.replaceAll('_', '-');
+      for (const doc of stored.docs) doc.sheet.id = renamed(doc.sheet.id);
+      for (const mon of [...stored.setup.allies, ...stored.setup.foes]) mon.moves = mon.moves.map(renamed);
     } else {
       const first = this.builtin.get('solar-beam') ?? [...this.builtin.values()].find(canOpen)!;
       const doc = this.docFromInfo(first);
@@ -184,14 +195,28 @@ class App {
       if (event.key === 'Escape' && !this.moveMenu.hidden) this.toggleMenu(false);
     });
 
+    this.undoButtons.push(
+      h('button', { type: 'button', class: 'top-icon', 'aria-label': 'Undo', title: 'Undo', onclick: () => this.workspace.undo(false) }, icon('undo')),
+      h('button', { type: 'button', class: 'top-icon', 'aria-label': 'Redo', title: 'Redo', onclick: () => this.workspace.undo(true) }, icon('redo')),
+    );
+    this.codeInput.addEventListener('input', () => {
+      this.doc.lua = this.codeInput.value;
+      this.schedule();
+    });
+    // Tab indents, as in a code editor, instead of leaving the field.
+    this.codeInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      document.execCommand('insertText', false, '  ');
+    });
+
     const header = h('header', { class: 'topbar' },
       brand(),
       h('div', { class: 'move-switch-wrap' }, this.moveButton, this.moveMenu),
       this.pathLabel,
       h('div', { class: 'top-actions' },
         this.savedLabel,
-        h('button', { type: 'button', class: 'top-icon', 'aria-label': 'Undo', title: 'Undo', onclick: () => this.workspace.undo(false) }, icon('undo')),
-        h('button', { type: 'button', class: 'top-icon', 'aria-label': 'Redo', title: 'Redo', onclick: () => this.workspace.undo(true) }, icon('redo')),
+        ...this.undoButtons,
         h('a', { class: 'top-link', href: REFERENCE_HASH, title: 'What each block does' }, 'All blocks'),
         h('button', { type: 'button', class: 'top-primary', onclick: () => this.download() }, icon('download'), 'Download .lua'),
       ),
@@ -208,12 +233,14 @@ class App {
       h('div', { class: 'main' },
         h('section', { class: 'editor' },
           this.sheetEl,
-          h('div', { class: 'work' }, this.railEl, h('div', { class: 'canvas' }, this.blocklyEl, this.legendEl, zoom)),
+          this.workEl,
+          this.codeEl,
           this.luaEl,
         ),
         this.benchEl,
       ),
     );
+    this.workEl.append(this.railEl, h('div', { class: 'canvas' }, this.blocklyEl, this.legendEl, zoom));
     this.renderRail('');
   }
 
@@ -290,15 +317,51 @@ class App {
   // -------------------------------------------------------------------------
   // Moves
 
+  /** A built-in move to edit: as blocks when it can be, otherwise as its Lua file. */
   private docFromInfo(info: MoveInfo): MoveDoc {
+    if (!canOpen(info)) {
+      return { uid: uid(), sheet: sheetFromInfo(info), blocks: null, mode: 'lua', idFollowsName: false, lua: BUILTIN_FILES[moveFilename(info.id)] ?? '', valid: false };
+    }
     return { uid: uid(), sheet: sheetFromInfo(info), blocks: blocksFromInfo(info), idFollowsName: false, lua: '', valid: false };
+  }
+
+  private newLuaMove(): void {
+    const sheet = newMoveSheet('New Move', 'new-move');
+    const doc: MoveDoc = { uid: uid(), sheet, blocks: null, mode: 'lua', idFollowsName: false, lua: '', valid: false };
+    this.project.docs.push(doc);
+    this.doc = doc;
+    sheet.id = this.freeId('new-move');
+    doc.lua = [
+      'return {',
+      `  id = "${sheet.id}", name = "New Move", type = Type.Normal,`,
+      '  category = Category.Physical, pp = 15, accuracy = 1,',
+      '  priority = 0, target = Target.Selected,',
+      '  flags = {"contact"},',
+      '  script = function(ctx)',
+      '    ctx:damage(40)',
+      '  end,',
+      '}',
+      '',
+    ].join('\n');
+    this.openDoc(doc);
+  }
+
+  /** Switches a block move to Lua, starting from the file its blocks write. There is no way back. */
+  private editAsLua(): void {
+    const generated = this.generated;
+    if (!generated || this.doc.mode === 'lua') return;
+    if (!window.confirm(`Edit ${this.doc.sheet.name || 'this move'} as Lua? Its blocks will be replaced by the file they write, and it will not open as blocks again.`)) return;
+    this.doc.mode = 'lua';
+    this.doc.lua = generated.lua;
+    this.doc.blocks = null;
+    this.openDoc(this.doc);
   }
 
   private freeId(wanted: string): string {
     const taken = (id: string) => [...this.builtin.keys()].some((other) => moveFilename(other) === moveFilename(id))
       || this.project.docs.some((doc) => doc !== this.doc && moveFilename(doc.sheet.id) === moveFilename(id));
     if (!taken(wanted)) return wanted;
-    for (let suffix = 2; ; suffix += 1) if (!taken(`${wanted}_${suffix}`)) return `${wanted}_${suffix}`;
+    for (let suffix = 2; ; suffix += 1) if (!taken(`${wanted}-${suffix}`)) return `${wanted}-${suffix}`;
   }
 
   private openDoc(doc: MoveDoc): void {
@@ -308,22 +371,29 @@ class App {
     this.traceOff = false;
     this.notice = null;
     this.stale = false;
+    const lua = doc.mode === 'lua';
+    this.workEl.hidden = lua;
+    this.codeEl.hidden = !lua;
+    for (const button of this.undoButtons) button.hidden = lua;
     this.loading = true;
     Blockly.Events.disable();
     try {
       this.workspace.clear();
-      Blockly.serialization.workspaces.load(doc.blocks as Parameters<typeof Blockly.serialization.workspaces.load>[0], this.workspace, { recordUndo: false });
-      if (!this.workspace.getTopBlocks(false).some((block) => block.type === 'mlab_on_use')) {
-        Blockly.serialization.blocks.append({ type: 'mlab_on_use', x: 28, y: 28, deletable: false }, this.workspace, { recordUndo: false });
+      if (!lua) {
+        Blockly.serialization.workspaces.load(doc.blocks as Parameters<typeof Blockly.serialization.workspaces.load>[0], this.workspace, { recordUndo: false });
+        if (!this.workspace.getTopBlocks(false).some((block) => block.type === 'mlab_on_use')) {
+          Blockly.serialization.blocks.append({ type: 'mlab_on_use', x: 28, y: 28, deletable: false }, this.workspace, { recordUndo: false });
+        }
       }
     } finally {
       Blockly.Events.enable();
       this.loading = false;
     }
     this.workspace.clearUndo();
+    if (lua) this.codeInput.value = doc.lua;
     this.renderSheet();
     this.refresh(true);
-    void Blockly.renderManagement.finishQueuedRenders().then(() => this.showStart());
+    if (!lua) void Blockly.renderManagement.finishQueuedRenders().then(() => this.showStart());
   }
 
   /** Shows the stacks from their top-left corner, zoomed out a little if the widest row would not fit. */
@@ -344,10 +414,10 @@ class App {
   }
 
   private newMove(): void {
-    const doc: MoveDoc = { uid: uid(), sheet: newMoveSheet('New Move', 'new_move'), blocks: newMoveBlocks(), idFollowsName: true, lua: '', valid: false };
+    const doc: MoveDoc = { uid: uid(), sheet: newMoveSheet('New Move', 'new-move'), blocks: newMoveBlocks(), idFollowsName: true, lua: '', valid: false };
     this.project.docs.push(doc);
     this.doc = doc;
-    doc.sheet.id = this.freeId('new_move');
+    doc.sheet.id = this.freeId('new-move');
     this.openDoc(doc);
   }
 
@@ -402,6 +472,7 @@ class App {
     this.moveMenu.append(
       h('div', { class: 'menu-top' },
         h('label', { class: 'search' }, icon('search', 15), input),
+        h('button', { type: 'button', class: 'btn', title: 'Write a new move by hand, in Lua', onclick: () => { this.toggleMenu(false); this.newLuaMove(); } }, icon('code', 14), 'New in Lua'),
         h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { this.toggleMenu(false); this.newMove(); } }, icon('plus', 14), 'New move'),
       ),
       h('div', { class: 'menu-list' },
@@ -410,7 +481,7 @@ class App {
           h('div', { class: `menu-row${doc === this.doc ? ' current' : ''}` },
             h('button', { type: 'button', class: 'menu-open', onclick: () => { this.toggleMenu(false); if (doc !== this.doc) this.openDoc(doc); } },
               dot(doc.sheet.type), h('span', { class: 'menu-name' }, doc.sheet.name || 'Unnamed'),
-              h('span', { class: 'menu-meta' }, this.builtin.has(doc.sheet.id) ? 'edited built-in' : moveFilename(doc.sheet.id)),
+              h('span', { class: 'menu-meta' }, `${this.builtin.has(doc.sheet.id) ? 'edited built-in' : moveFilename(doc.sheet.id)}${doc.mode === 'lua' ? ' · Lua' : ''}`),
             ),
             h('button', { type: 'button', class: 'icon-btn', 'aria-label': this.builtin.has(doc.sheet.id) ? `Reset ${doc.sheet.name} to the built-in version` : `Delete ${doc.sheet.name}`,
               title: this.builtin.has(doc.sheet.id) ? 'Reset to the built-in version' : 'Delete', onclick: () => this.deleteDoc(doc) }, icon(this.builtin.has(doc.sheet.id) ? 'restart' : 'trash', 15)),
@@ -420,14 +491,14 @@ class App {
         h('div', { class: 'menu-title' }, 'Built-in moves', h('span', { class: 'muted' }, 'open one to change it')),
         builtins.map((move) =>
           h('div', { class: 'menu-row' },
-            h('button', { type: 'button', class: 'menu-open', disabled: !canOpen(move), onclick: () => {
+            h('button', { type: 'button', class: 'menu-open', onclick: () => {
               this.toggleMenu(false);
               const doc = this.docFromInfo(move);
               this.project.docs.push(doc);
               this.openDoc(doc);
             } },
               dot(move.type), h('span', { class: 'menu-name' }, move.name),
-              h('span', { class: 'menu-meta' }, !canOpen(move) ? 'Lua file' : `${move.type} · ${move.category}`),
+              h('span', { class: 'menu-meta' }, `${move.type} · ${move.category}${canOpen(move) ? '' : ' · Lua'}`),
             ),
           ),
         ),
@@ -441,6 +512,21 @@ class App {
 
   private renderSheet(): void {
     const sheet = this.doc.sheet;
+    if (this.doc.mode === 'lua') {
+      clear(this.sheetEl);
+      this.sheetEl.append(
+        h('p', { class: 'sheet-note' },
+          icon('code', 16),
+          h('span', null,
+            h('strong', null, 'Written in Lua. '),
+            'The name, type, PP and the rest are in the file. Its ',
+            h('code', null, 'id'),
+            ` has to stay "${sheet.id}", the file's name. The engine's README lists what a script can do.`,
+          ),
+        ),
+      );
+      return;
+    }
     const changed = () => {
       this.updateTop();
       this.schedule();
@@ -515,7 +601,7 @@ class App {
           type: 'text', class: 'in in-name', value: sheet.name, maxlength: '40',
           oninput: (event: Event) => {
             sheet.name = (event.target as HTMLInputElement).value;
-            if (this.doc.idFollowsName) sheet.id = this.freeId(slug(sheet.name));
+            if (this.doc.idFollowsName) sheet.id = this.freeId(moveId(sheet.name));
             changed();
           },
         }),
@@ -542,10 +628,10 @@ class App {
   }
 
   private download(): void {
-    const generated = this.generated;
-    if (!generated) return;
+    const text = this.doc.mode === 'lua' ? this.doc.lua : this.generated?.lua;
+    if (text === undefined) return;
     if (this.blocked && !window.confirm('This move has a problem and will not load in the game yet. Download it anyway?')) return;
-    const url = URL.createObjectURL(new Blob([generated.lua], { type: 'text/plain' }));
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     const link = h('a', { href: url, download: moveFilename(this.doc.sheet.id) });
     document.body.append(link);
     link.click();
@@ -581,6 +667,10 @@ class App {
 
   /** Regenerates the file from the blocks and, if it loads, lets the battle pick it up. */
   private refresh(force = false): void {
+    if (this.doc.mode === 'lua') {
+      this.refreshLua(force);
+      return;
+    }
     const doc = this.doc;
     const generated = generate(this.workspace, doc.sheet);
     this.generated = generated;
@@ -615,7 +705,37 @@ class App {
         blocked = { title: 'Not restarted: the engine could not load this move', lines: [error instanceof Error ? error.message : String(error)], blockId: null };
       }
     }
-    doc.valid = blocked === null;
+    this.settle(blocked, force);
+  }
+
+  /** Loads a move written in Lua as it is. It has no blocks to light up, so the battle runs it without markers. */
+  private refreshLua(force: boolean): void {
+    const doc = this.doc;
+    this.generated = null;
+    this.renderLua();
+    let blocked: Blocked | null = null;
+    const files = this.movesFor(doc.lua);
+    this.engine.setMoves(files);
+    try {
+      const catalog = new Map(this.engine.catalog().map((move) => [move.id, move]));
+      const info = catalog.get(doc.sheet.id);
+      if (!info) {
+        blocked = { title: 'Not restarted: the move is missing', lines: [`The file has to define the move "${doc.sheet.id}", after its name.`], blockId: null };
+      } else {
+        // The menu names the move from the file.
+        doc.sheet = { ...doc.sheet, name: info.name, type: info.type, category: info.category as Category };
+        this.pending = { files, text: doc.lua, catalog, editedId: doc.sheet.id, trace: null };
+      }
+    } catch (error) {
+      blocked = { title: 'Not restarted: the engine could not load this move', lines: [error instanceof Error ? error.message : String(error)], blockId: null };
+    }
+    this.updateTop();
+    this.settle(blocked, force);
+  }
+
+  /** Keeps the battle on the newest version that loads, restarting it the way the setup says. */
+  private settle(blocked: Blocked | null, force: boolean): void {
+    this.doc.valid = blocked === null;
     this.blocked = blocked;
     this.save();
 
@@ -771,12 +891,16 @@ class App {
     const generated = this.generated;
     const open = this.project.luaOpen;
     clear(this.luaEl);
+    // A move written in Lua is its own file: the editor above is all there is.
+    this.luaEl.hidden = this.doc.mode === 'lua';
+    if (this.doc.mode === 'lua') return;
     this.luaEl.append(
       h('div', { class: 'lua-head' },
         icon('code'),
         h('strong', null, 'The move file'),
         h('span', { class: 'muted' }, 'Written from your blocks. Nothing to edit here.'),
         h('button', { type: 'button', class: 'btn btn-small lua-copy', onclick: () => { if (generated) void navigator.clipboard?.writeText(generated.lua); } }, icon('copy', 13), 'Copy'),
+        h('button', { type: 'button', class: 'btn btn-small', title: 'Keep editing this move as Lua instead of blocks', onclick: () => this.editAsLua() }, 'Edit as Lua'),
         h('button', { type: 'button', class: 'btn btn-small', 'aria-expanded': String(open), onclick: () => { this.project.luaOpen = !open; this.save(); this.renderLua(); } }, open ? 'Hide' : 'Show'),
       ),
     );

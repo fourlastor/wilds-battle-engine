@@ -65,7 +65,12 @@ export interface MoveDoc {
   blocks: unknown;
   /** True while the id still follows the name (new moves). Opened built-ins keep their id. */
   idFollowsName: boolean;
-  /** Last generated file text, kept so other moves can be loaded without opening them. */
+  /**
+   * Written as Lua instead of blocks: `lua` is then the file itself, edited by hand, and `blocks`
+   * is unused. The sheet only names the move for the menu, from what the file said last time it loaded.
+   */
+  mode?: 'lua';
+  /** Last generated file text, kept so other moves can be loaded without opening them. In Lua mode, the file. */
   lua: string;
   /** Whether `lua` loaded cleanly in the engine the last time it was checked. */
   valid: boolean;
@@ -109,6 +114,12 @@ export interface BattleSetup {
   onEdit: OnEdit;
   /** Name of the place of the battle, such as "cave", for moves that read it. */
   environment?: string;
+}
+
+/** A move id from its name. The engine takes lowercase letters, digits and hyphens, and names the file after it. */
+export function moveId(name: string): string {
+  const value = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return value || 'my-move';
 }
 
 export function slug(name: string): string {

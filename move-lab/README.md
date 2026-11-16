@@ -79,10 +79,17 @@ when the engine changes.
 
 **Opening built-in moves.** Plain built-ins are converted to blocks from the engine's own
 description of them. 252 scripted moves are rebuilt by hand in
-`src/blocks/library.ts`. Other scripted moves appear as "Lua file" in the catalog
-and are edited in `moves/`; they can still participate in test battles. Filename
-slugs use hyphens, while existing runtime IDs retain underscores for saved-project
-compatibility. See [catalog scope and limitations](../moves/README.md).
+`src/blocks/library.ts`. The other scripted moves open as Lua (marked "Lua" in the catalog).
+Move ids use hyphens and must match the file name, which the engine checks; projects saved
+when new moves took underscores are renamed when they load. See
+[catalog scope and limitations](../moves/README.md).
+
+**Moves written in Lua.** A move can also be the file itself, typed by hand: built-ins without a
+block version, "New in Lua" in the move menu, or a block move after "Edit as Lua" (there is no way
+back to blocks). The text goes into the test battle as it is, so a mistake shows as the engine's own
+error with its line, and the battle keeps the last version that loaded. There are no glowing blocks
+or log links for these moves, and the move details form is replaced by the file's own fields. The
+script API is in the engine's README.
 
 **The test battle.** `src/bench/bench.ts` drives a battle and builds the log. The copy of the move
 that runs in the test battle carries invisible marker messages (`ctx:message("\1…")`) before each
