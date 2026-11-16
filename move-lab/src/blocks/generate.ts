@@ -299,6 +299,7 @@ function effectForm(block: Blockly.Block, target: string): string | null {
     case 'mlab_confuse_target':
       return entry('Confuse');
     case 'mlab_flinch':
+      if (field(block, 'WHO') === 'each') return null;
       return entry('Flinch', `chance = ${fraction(fieldNumber(block, 'CHANCE'))}`);
     case 'mlab_bind':
       return entry('Bind');
@@ -503,7 +504,12 @@ emit['mlab_cure'] = (block) => {
 
 emit['mlab_confuse_target'] = (block) => statement(block, gate('ctx.target', 'ctx:confuse(ctx.target)\n'));
 emit['mlab_bind'] = (block) => statement(block, gate('ctx.target', 'ctx:bind(ctx.target)\n'));
-emit['mlab_flinch'] = (block) => statement(block, gate('ctx.target', `ctx:flinch_target(${fraction(fieldNumber(block, 'CHANCE'))})\n`));
+emit['mlab_flinch'] = (block) => {
+  const chance = fraction(fieldNumber(block, 'CHANCE'));
+  if (field(block, 'WHO') !== 'each') return statement(block, gate('ctx.target', `ctx:flinch_target(${chance})\n`));
+  const target = who(block);
+  return statement(block, gate(target, `ctx:flinch(${target}, {chance = ${chance}})\n`));
+};
 emit['mlab_steal_boosts'] = (block) => statement(block, gate('ctx.target', 'ctx:steal_boosts(ctx.target, ctx.user)\n'));
 
 emit['mlab_stats'] = (block) => {

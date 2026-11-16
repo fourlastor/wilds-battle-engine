@@ -45,6 +45,8 @@ const WEATHER_IS_MENU: Menu = [
   ['sunny', 'Sun'], ['a sandstorm', 'Sandstorm'], ['rainy', 'Rain'], ['hail', 'Hail'], ['clear', 'None'],
 ];
 const WHO_MENU: Menu = [['the user', 'user'], ['the target', 'target'], ['that Pokémon', 'each']];
+/** Who can flinch: the user has always moved by then. */
+const FLINCH_MENU: Menu = [['the target', 'target'], ['that Pokémon', 'each']];
 const WHOSE_MENU: Menu = [['the user’s', 'user'], ['the target’s', 'target'], ['that Pokémon’s', 'each']];
 const SCOPE_MENU: Menu = [
   ...WHO_MENU, ['the user’s side', 'user_side'], ['the target’s side', 'target_side'], ['the field', 'field'],
@@ -414,7 +416,7 @@ const TIPS: Record<string, string> = {
   mlab_confuse_target:
     'Confuses the target for 1 to 4 turns. A confused Pokémon hurts itself instead of moving about a third of the time.',
   mlab_confuse_self: 'Confuses the user for 1 to 4 turns. It does nothing if the user is already confused.',
-  mlab_flinch: 'The target loses its turn if it has not moved yet this turn, so this only matters when the user moves first.',
+  mlab_flinch: 'The Pokémon loses its turn if it has not moved yet this turn, so this only matters when the user moves first.',
   mlab_bind: 'Traps the target for 4 or 5 turns. It loses 1/8 of its max HP at the end of each of them.',
   mlab_protect:
     'Moves used on the user fail for the rest of this turn. Give the move a high priority, under More, so that it goes first. Used turn after turn, it works 1 time in 3, then 1 in 9, and so on.',
@@ -694,7 +696,13 @@ const PLAIN: object[] = [
   // Status
   { type: 'mlab_confuse_target', message0: 'confuse the target', ...statement, style: 'status_blocks' },
   { type: 'mlab_confuse_self', message0: 'confuse the user', ...statement, style: 'status_blocks' },
-  { type: 'mlab_flinch', message0: 'make the target flinch %1 % of the time', args0: [pct('CHANCE', 30)], ...statement, style: 'status_blocks' },
+  {
+    type: 'mlab_flinch',
+    message0: 'make %1 flinch %2 % of the time',
+    args0: [dropdown('WHO', FLINCH_MENU), pct('CHANCE', 30)],
+    ...statement,
+    style: 'status_blocks',
+  },
   { type: 'mlab_bind', message0: 'trap the target for a few turns', ...statement, style: 'status_blocks' },
   { type: 'mlab_protect', message0: 'protect the user this turn', ...statement, style: 'status_blocks' },
   { type: 'mlab_cure', message0: 'cure %1 of %2', args0: [dropdown('WHO', WHO_MENU), dropdown('STATUS', CURE_STATUS_MENU)], ...statement, style: 'status_blocks' },
