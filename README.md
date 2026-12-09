@@ -277,7 +277,7 @@ effectiveness_percent, critical }` comes just before each damaging hit's HP or s
 change; `hit` counts the hits on that target within the move (Double Kick reports 1 and 2)
 and effectiveness is 100 for neutral damage. `Miss { actor, target }` marks a miss or an
 attack a hidden target avoided. `Charging { actor, move_id }` marks the first turn of a
-two-turn move, and `Hidden { target, place }` reports a Pokémon going semi-invulnerable
+two-turn move, or a move readying at the start of the turn (Focus Punch), and `Hidden { target, place }` reports a Pokémon going semi-invulnerable
 (`place` is `Air`, `Underground`, `Underwater` or `Vanished`) and reappearing (`None`).
 In JSON these are `move_used` (`move`, `targets`), `hit` (`effectiveness` as a factor),
 `miss`, `charging` (`move`) and `hidden` (`place`).

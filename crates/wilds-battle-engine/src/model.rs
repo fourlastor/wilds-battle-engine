@@ -1107,7 +1107,8 @@ pub enum BattleEvent {
         key: String,
         args: Vec<MessageArg>,
     },
-    /// The first turn of a two-turn move.
+    /// A move getting ready: the first turn of a two-turn move, or a move that readies at
+    /// the start of the turn before anyone acts (Focus Punch), just before its hook runs.
     Charging {
         actor: ParticipantId,
         move_id: String,

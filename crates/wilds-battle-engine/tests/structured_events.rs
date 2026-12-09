@@ -127,6 +127,27 @@ fn misses_name_the_attacker_and_target() {
 }
 
 #[test]
+fn moves_readying_at_turn_start_report_charging() {
+    let mut b = battle(
+        vec![mon("Ally", &["focus-punch"])],
+        vec![mon("Foe", &["splash"])],
+    );
+    let events = turn(&mut b, "focus-punch");
+    let charging = position(&events, |e| {
+        *e == BattleEvent::Charging {
+            actor: id(Side::Allies, 0),
+            move_id: "focus-punch".into(),
+        }
+    });
+    let focus = position(
+        &events,
+        |e| matches!(e, BattleEvent::Message(m) if m.key == "{0} is tightening its focus!"),
+    );
+    let used = position(&events, |e| matches!(e, BattleEvent::MoveUsed { .. }));
+    assert!(charging < focus && focus < used, "{events:?}");
+}
+
+#[test]
 fn two_turn_moves_charge_hide_and_reappear() {
     let mut b = battle(vec![mon("Ally", &["fly"])], vec![mon("Foe", &["splash"])]);
     let first = turn(&mut b, "fly");

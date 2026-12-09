@@ -1242,6 +1242,10 @@ impl Battle {
                 && self.move_block(actor, spec).is_none()
             {
                 let spec = spec.clone();
+                events.push(BattleEvent::Charging {
+                    actor,
+                    move_id: spec.id.clone(),
+                });
                 self.execute_script(actor, choice.target, &spec, events, ScriptHook::TurnStart)?;
             }
         }
