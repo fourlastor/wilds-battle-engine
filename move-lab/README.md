@@ -77,6 +77,21 @@ in. `src/blocks/reference.ts` only adds the order, fuller examples and a few lon
 tooltips describe engine behaviour, so check them against `crates/wilds-battle-engine/src/engine.rs`
 when the engine changes.
 
+**Animation preview.** The "Animations" link in the top bar (address `#animations`) opens a page
+for checking a move animation on the battle screen without running the game. Drop the GIF of each
+side (the player's side attacking, the foe's side attacking), then pick a matchup: a single battle,
+or any pairing of a double battle. The page plays the animation with its own frame timings over the
+recorded battle screen, with the attacker sliding to where the animation expects it and back, the
+way the game does. It warns about a canvas that isn't 160x144 or 256x144 and about fully opaque
+frames. The zoom (1x, 2x, 4x, 8x) is kept in local storage. GIF delays follow the game's importer:
+a delay is never shorter than 20 ms, a delay of 0 included.
+
+The battle screen is a recorded pack in `public/animation-preview/`, made by the game's own
+tooling: `matchups.json` lists, per matchup, where the 256x144 animation canvas goes on the screen
+and the frames of the attacker at rest, sliding in (`slideIn`, as `[frame, ms]` steps), holding
+(`hold`) and sliding back (`slideOut`); `<matchup>.png` has those frames side by side, 256x144 each.
+Replace the folder to update the screen. The page itself is `src/ui/animations.ts`.
+
 **Opening built-in moves.** Plain built-ins are converted to blocks from the engine's own
 description of them. 258 scripted moves are rebuilt by hand in
 `src/blocks/library.ts`. The other scripted moves open as Lua (marked "Lua" in the catalog).

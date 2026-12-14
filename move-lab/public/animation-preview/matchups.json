@@ -1,0 +1,784 @@
+{
+  "about": "The battle screen at 1x, recorded from the game with a move's animation hidden.",
+  "screen": {
+    "width": 256,
+    "height": 144
+  },
+  "fps": 60,
+  "matchups": [
+    {
+      "id": "single-player",
+      "label": "Single battle: player attacks",
+      "battle": "single",
+      "attacker": "player",
+      "canvas": {
+        "x": 8,
+        "y": 11
+      },
+      "frames": 7,
+      "rest": 0,
+      "hold": 5,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          33.33
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          66.67
+        ]
+      ],
+      "slideOut": [
+        [
+          5,
+          50.0
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          2,
+          33.33
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          0,
+          33.33
+        ]
+      ]
+    },
+    {
+      "id": "single-foe",
+      "label": "Single battle: foe attacks",
+      "battle": "single",
+      "attacker": "foe",
+      "canvas": {
+        "x": 4,
+        "y": 9
+      },
+      "frames": 7,
+      "rest": 0,
+      "hold": 5,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          33.33
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          66.67
+        ]
+      ],
+      "slideOut": [
+        [
+          5,
+          50.0
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          2,
+          33.33
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          0,
+          33.33
+        ]
+      ]
+    },
+    {
+      "id": "double-player-left-foe-left",
+      "label": "Double battle: player left attacks foe left",
+      "battle": "double",
+      "attacker": "player",
+      "canvas": {
+        "x": -18,
+        "y": 11
+      },
+      "frames": 13,
+      "rest": 0,
+      "hold": 6,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          33.33
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          66.67
+        ]
+      ],
+      "slideOut": [
+        [
+          7,
+          50.0
+        ],
+        [
+          8,
+          16.67
+        ],
+        [
+          9,
+          16.67
+        ],
+        [
+          10,
+          33.33
+        ],
+        [
+          11,
+          16.67
+        ],
+        [
+          12,
+          33.33
+        ]
+      ]
+    },
+    {
+      "id": "double-player-left-foe-right",
+      "label": "Double battle: player left attacks foe right",
+      "battle": "double",
+      "attacker": "player",
+      "canvas": {
+        "x": 38,
+        "y": 11
+      },
+      "frames": 18,
+      "rest": 0,
+      "hold": 9,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          16.67
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          7,
+          16.67
+        ],
+        [
+          8,
+          16.67
+        ],
+        [
+          9,
+          16.67
+        ]
+      ],
+      "slideOut": [
+        [
+          9,
+          16.67
+        ],
+        [
+          10,
+          16.67
+        ],
+        [
+          11,
+          16.67
+        ],
+        [
+          12,
+          16.67
+        ],
+        [
+          13,
+          16.67
+        ],
+        [
+          14,
+          16.67
+        ],
+        [
+          15,
+          16.67
+        ],
+        [
+          16,
+          16.67
+        ],
+        [
+          17,
+          16.67
+        ],
+        [
+          0,
+          16.67
+        ]
+      ]
+    },
+    {
+      "id": "double-player-right-foe-left",
+      "label": "Double battle: player right attacks foe left",
+      "battle": "double",
+      "attacker": "player",
+      "canvas": {
+        "x": -18,
+        "y": 11
+      },
+      "frames": 17,
+      "rest": 0,
+      "hold": 9,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          16.67
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          7,
+          16.67
+        ],
+        [
+          8,
+          16.67
+        ],
+        [
+          9,
+          16.67
+        ]
+      ],
+      "slideOut": [
+        [
+          9,
+          16.67
+        ],
+        [
+          7,
+          16.67
+        ],
+        [
+          10,
+          16.67
+        ],
+        [
+          11,
+          16.67
+        ],
+        [
+          12,
+          16.67
+        ],
+        [
+          13,
+          16.67
+        ],
+        [
+          14,
+          16.67
+        ],
+        [
+          15,
+          16.67
+        ],
+        [
+          16,
+          16.67
+        ],
+        [
+          0,
+          16.67
+        ]
+      ]
+    },
+    {
+      "id": "double-player-right-foe-right",
+      "label": "Double battle: player right attacks foe right",
+      "battle": "double",
+      "attacker": "player",
+      "canvas": {
+        "x": 38,
+        "y": 11
+      },
+      "frames": 11,
+      "rest": 0,
+      "hold": 7,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          16.67
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          7,
+          50.0
+        ]
+      ],
+      "slideOut": [
+        [
+          7,
+          33.33
+        ],
+        [
+          6,
+          33.33
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          8,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          9,
+          16.67
+        ],
+        [
+          10,
+          16.67
+        ],
+        [
+          0,
+          16.67
+        ]
+      ]
+    },
+    {
+      "id": "double-foe-left-player-left",
+      "label": "Double battle: foe left attacks player left",
+      "battle": "double",
+      "attacker": "foe",
+      "canvas": {
+        "x": -22,
+        "y": 9
+      },
+      "frames": 8,
+      "rest": 0,
+      "hold": 5,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          33.33
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          66.67
+        ]
+      ],
+      "slideOut": [
+        [
+          5,
+          50.0
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          2,
+          33.33
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          7,
+          16.67
+        ],
+        [
+          0,
+          16.67
+        ]
+      ]
+    },
+    {
+      "id": "double-foe-left-player-right",
+      "label": "Double battle: foe left attacks player right",
+      "battle": "double",
+      "attacker": "foe",
+      "canvas": {
+        "x": 30,
+        "y": 9
+      },
+      "frames": 17,
+      "rest": 0,
+      "hold": 9,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          16.67
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          7,
+          16.67
+        ],
+        [
+          8,
+          16.67
+        ],
+        [
+          9,
+          16.67
+        ]
+      ],
+      "slideOut": [
+        [
+          9,
+          16.67
+        ],
+        [
+          7,
+          16.67
+        ],
+        [
+          10,
+          16.67
+        ],
+        [
+          11,
+          16.67
+        ],
+        [
+          12,
+          16.67
+        ],
+        [
+          13,
+          16.67
+        ],
+        [
+          14,
+          16.67
+        ],
+        [
+          15,
+          16.67
+        ],
+        [
+          16,
+          16.67
+        ],
+        [
+          0,
+          16.67
+        ]
+      ]
+    },
+    {
+      "id": "double-foe-right-player-left",
+      "label": "Double battle: foe right attacks player left",
+      "battle": "double",
+      "attacker": "foe",
+      "canvas": {
+        "x": -22,
+        "y": 9
+      },
+      "frames": 18,
+      "rest": 0,
+      "hold": 9,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          16.67
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          7,
+          16.67
+        ],
+        [
+          8,
+          16.67
+        ],
+        [
+          9,
+          16.67
+        ]
+      ],
+      "slideOut": [
+        [
+          9,
+          16.67
+        ],
+        [
+          10,
+          16.67
+        ],
+        [
+          11,
+          16.67
+        ],
+        [
+          12,
+          16.67
+        ],
+        [
+          13,
+          16.67
+        ],
+        [
+          14,
+          16.67
+        ],
+        [
+          15,
+          16.67
+        ],
+        [
+          16,
+          16.67
+        ],
+        [
+          17,
+          16.67
+        ],
+        [
+          0,
+          16.67
+        ]
+      ]
+    },
+    {
+      "id": "double-foe-right-player-right",
+      "label": "Double battle: foe right attacks player right",
+      "battle": "double",
+      "attacker": "foe",
+      "canvas": {
+        "x": 30,
+        "y": 9
+      },
+      "frames": 11,
+      "rest": 0,
+      "hold": 7,
+      "slideIn": [
+        [
+          1,
+          16.67
+        ],
+        [
+          2,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          5,
+          16.67
+        ],
+        [
+          6,
+          16.67
+        ],
+        [
+          7,
+          50.0
+        ]
+      ],
+      "slideOut": [
+        [
+          7,
+          33.33
+        ],
+        [
+          6,
+          33.33
+        ],
+        [
+          4,
+          16.67
+        ],
+        [
+          8,
+          16.67
+        ],
+        [
+          3,
+          16.67
+        ],
+        [
+          9,
+          16.67
+        ],
+        [
+          10,
+          16.67
+        ],
+        [
+          0,
+          16.67
+        ]
+      ]
+    }
+  ]
+}

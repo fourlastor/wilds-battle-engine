@@ -334,3 +334,42 @@ dialog.reference[open] { display: flex; flex-direction: column; }
 .code-input:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
 .sheet-note { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13.5px; color: var(--ink-3); }
 .sheet-note code { font: 12.5px var(--mono); }
+
+/* Animation preview */
+.anim-scroll { padding-bottom: 40px; }
+.anim-intro, .anim-drops, .anim-toolbar, .anim-body { width: 100%; max-width: 1440px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
+.anim-intro { padding-top: 28px; }
+.anim-intro h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.4px; }
+.anim-drops { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.anim-drop { display: flex; flex-direction: column; gap: 8px; min-height: 104px; padding: 14px 16px; border-radius: 14px; border: 2px dashed #9faaa1; background: var(--panel); cursor: pointer; outline: 0; }
+.anim-drop:hover, .anim-drop:focus-visible, .anim-drop-over { border-color: var(--brand); background: var(--brand-soft); }
+.anim-drop-full { border-style: solid; border-color: var(--line-strong); }
+.anim-drop-title { font-size: 14px; font-weight: 600; }
+.anim-drop-hint { margin: auto 0; color: var(--ink-3); font-size: 13.5px; }
+.anim-file { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.anim-file-name { display: flex; align-items: center; gap: 8px; font: 500 13px var(--mono); overflow-wrap: anywhere; }
+.anim-remove { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: auto; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--panel); }
+.anim-remove:hover { border-color: var(--ink); }
+.anim-error, .anim-warning { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.4; }
+.anim-error { color: var(--bad); }
+.anim-warning { color: #7a5600; }
+.anim-error .icon, .anim-warning .icon { margin-top: 1px; }
+.anim-toolbar { margin-top: 18px; display: flex; align-items: center; gap: 10px; }
+.anim-toolbar-label { font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.anim-zoom { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.anim-zoom-option { height: 30px; min-width: 42px; padding: 0 10px; border: 0; border-right: 1px solid var(--line); background: transparent; font-size: 13px; font-weight: 500; }
+.anim-zoom-option:last-child { border-right: 0; }
+.anim-zoom-option:hover { background: var(--panel-2); }
+.anim-zoom-on, .anim-zoom-on:hover { background: var(--brand); color: var(--on-brand); }
+.anim-body { margin-top: 6px; }
+.anim-section { margin: 18px 0 10px; font-size: 16px; font-weight: 700; }
+.anim-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(276px, 1fr)); gap: 12px; }
+.anim-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); text-align: left; }
+.anim-card:hover { border-color: var(--ink); }
+.anim-card-label { font-size: 13px; font-weight: 500; }
+.anim-screen { display: block; image-rendering: pixelated; background: #000; }
+.anim-player-bar { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.anim-player-nav { display: flex; align-items: center; gap: 10px; }
+.anim-player-title { font-size: 14px; font-weight: 600; }
+.anim-stage { margin-top: 14px; display: flex; justify-content: flex-start; overflow-x: auto; }
+.anim-missing { margin-top: 10px; font-size: 13px; color: var(--ink-3); }

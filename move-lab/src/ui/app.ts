@@ -20,6 +20,7 @@ import type { Project } from '../store.ts';
 import { renderBattle } from './battle.ts';
 import type { Banner, BattleUi } from './battle.ts';
 import { brand, clear, h, icon } from './dom.ts';
+import { openAnimationPreview } from './animations.ts';
 import { openReference } from './reference.ts';
 import { defaultSetup, openSetup } from './setup.ts';
 
@@ -34,8 +35,9 @@ interface Build {
 }
 
 const DEFAULT_SCALE = 0.85;
-/** The block reference has its own address, so the browser's Back button leaves it. */
+/** The block reference and the animation preview have their own addresses, so the browser's Back button leaves them. */
 const REFERENCE_HASH = '#blocks';
+const ANIMATIONS_HASH = '#animations';
 // The original runtime IDs remain compatible with saved projects; filenames use canonical slugs.
 const moveFilename = (id: string): string => `${id.replaceAll('_', '-')}.lua`;
 
@@ -101,8 +103,9 @@ class App {
   private timer = 0;
   private saved = true;
   private readonly battleUi: BattleUi = { pendingMove: null };
-  private reference: { close(): void } | null = null;
-  /** Whether the reference was opened from the editor, so that leaving it can step back in history. */
+  /** The page open over the editor (the block reference or the animation preview), and its address. */
+  private reference: { close(): void; hash: string } | null = null;
+  /** Whether the page was opened from the editor, so that leaving it can step back in history. */
   private referenceFromEditor = false;
 
   // Elements that are updated in place.
@@ -159,15 +162,22 @@ class App {
   // -------------------------------------------------------------------------
   // The block reference
 
-  /** Shows or hides the reference to match the address. */
+  /** Shows the page the address asks for (the block reference, the animation preview), or the editor. */
   private syncReference(): void {
-    const wanted = window.location.hash === REFERENCE_HASH;
-    if (wanted && !this.reference) {
-      this.toggleMenu(false);
-      this.reference = openReference({ moveName: this.doc.sheet.name || 'your move', onClose: () => this.leaveReference() });
-    } else if (!wanted && this.reference) {
+    const hash = window.location.hash;
+    const wanted = hash === REFERENCE_HASH || hash === ANIMATIONS_HASH ? hash : null;
+    if (this.reference && this.reference.hash !== wanted) {
       this.reference.close();
       this.reference = null;
+    }
+    if (wanted && !this.reference) {
+      this.toggleMenu(false);
+      const moveName = this.doc.sheet.name || 'your move';
+      const page =
+        wanted === REFERENCE_HASH
+          ? openReference({ moveName, onClose: () => this.leaveReference() })
+          : openAnimationPreview({ backLabel: `Back to ${moveName}`, onClose: () => this.leaveReference() });
+      this.reference = { close: () => page.close(), hash: wanted };
     }
   }
 
@@ -218,6 +228,7 @@ class App {
         this.savedLabel,
         ...this.undoButtons,
         h('a', { class: 'top-link', href: REFERENCE_HASH, title: 'What each block does' }, 'All blocks'),
+        h('a', { class: 'top-link', href: ANIMATIONS_HASH, title: 'See a move animation on the battle screen' }, 'Animations'),
         h('button', { type: 'button', class: 'top-primary', onclick: () => this.download() }, icon('download'), 'Download .lua'),
       ),
     );

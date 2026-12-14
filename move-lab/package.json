@@ -18,7 +18,8 @@
     "test": "npm run test:engine && npm run test:blocks && npm run test:reference"
   },
   "dependencies": {
-    "blockly": "^13.3.0"
+    "blockly": "^13.3.0",
+    "gifuct-js": "^2.1.2"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
