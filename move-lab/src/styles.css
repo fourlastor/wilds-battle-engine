@@ -373,3 +373,5 @@ dialog.reference[open] { display: flex; flex-direction: column; }
 .anim-player-title { font-size: 14px; font-weight: 600; }
 .anim-stage { margin-top: 14px; display: flex; justify-content: flex-start; overflow-x: auto; }
 .anim-missing { margin-top: 10px; font-size: 13px; color: var(--ink-3); }
+.anim-field { margin-left: 14px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2, var(--ink)); cursor: pointer; }
+.anim-field input { width: 15px; height: 15px; accent-color: var(--brand); }

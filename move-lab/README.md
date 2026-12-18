@@ -83,7 +83,10 @@ side (the player's side attacking, the foe's side attacking), then pick a matchu
 or any pairing of a double battle. The page plays the animation with its own frame timings over the
 recorded battle screen, with the attacker sliding to where the animation expects it and back, the
 way the game does. It warns about a canvas that isn't 160x144 or 256x144 and about fully opaque
-frames. The zoom (1x, 2x, 4x, 8x) is kept in local storage. GIF delays follow the game's importer:
+frames. The "Field move" switch is for moves aimed at the whole field (weather, hazards...):
+the game draws them on the screen as they are, with no target to line up with and nobody
+sliding, so the page shows one view per Pokémon that can use the move. The zoom (1x, 2x, 4x, 8x)
+is kept in local storage. GIF delays follow the game's importer:
 a delay is never shorter than 20 ms, a delay of 0 included.
 
 The battle screen is a recorded pack in `public/animation-preview/`, made by the game's own

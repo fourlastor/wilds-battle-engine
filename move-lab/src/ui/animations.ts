@@ -105,6 +105,27 @@ async function loadPack(): Promise<{ pack: Pack; matchups: LoadedMatchup[] }> {
   return { pack, matchups };
 }
 
+/**
+ * The views of a field move (weather, hazards...): it aims at no one, so the game draws it on
+ * the screen as it is, and nobody slides. One view per Pokémon that can use it.
+ */
+const FIELD_VIEWS: [string, string][] = [
+  ['single-player', 'Single battle: the player uses it'],
+  ['single-foe', 'Single battle: the foe uses it'],
+  ['double-player-left-foe-left', 'Double battle: player left uses it'],
+  ['double-player-right-foe-left', 'Double battle: player right uses it'],
+  ['double-foe-left-player-left', 'Double battle: foe left uses it'],
+  ['double-foe-right-player-left', 'Double battle: foe right uses it'],
+];
+
+function fieldViews(matchups: LoadedMatchup[]): LoadedMatchup[] {
+  return FIELD_VIEWS.flatMap(([id, label]) => {
+    const source = matchups.find((matchup) => matchup.id === id);
+    if (!source) return [];
+    return [{ ...source, id: `field-${id}`, label, canvas: { x: 0, y: 0 }, hold: source.rest, slideIn: [], slideOut: [] }];
+  });
+}
+
 function canvas(width: number, height: number): HTMLCanvasElement {
   const element = document.createElement('canvas');
   element.width = width;
@@ -228,6 +249,10 @@ function draw(ctx: CanvasRenderingContext2D, matchup: LoadedMatchup, screen: num
 
 export function openAnimationPreview(options: AnimationPreviewOptions): { close(): void } {
   const animations: Record<Side, Animation | null> = { player: null, foe: null };
+  /** The matchups of a move aimed at a Pokémon, and the views of a field move. */
+  let targeted: LoadedMatchup[] = [];
+  let field: LoadedMatchup[] = [];
+  let fieldMove = false;
   let matchups: LoadedMatchup[] = [];
   let zoom = loadZoom();
   /** The matchup being watched, or null for the overview. */
@@ -245,7 +270,21 @@ export function openAnimationPreview(options: AnimationPreviewOptions): { close(
       h('p', { class: 'ref-lead' }, 'Drop a move animation to see it on the battle screen, with the attacker sliding into place, the way the game plays it. Pick a matchup to watch it in a single or a double battle.'),
     ),
     dropZones,
-    h('div', { class: 'anim-toolbar' }, h('span', { class: 'anim-toolbar-label' }, 'Zoom'), zoomBar),
+    h('div', { class: 'anim-toolbar' },
+      h('span', { class: 'anim-toolbar-label' }, 'Zoom'), zoomBar,
+      h('label', { class: 'anim-field', title: 'Moves aimed at the whole field, like weather and hazards: the game draws them on the screen as they are, instead of lining them up with a target' },
+        h('input', {
+          type: 'checkbox',
+          onchange: (event: Event) => {
+            fieldMove = (event.target as HTMLInputElement).checked;
+            matchups = fieldMove ? field : targeted;
+            watching = null;
+            render();
+          },
+        }),
+        'Field move (weather, hazards…): drawn on the screen as it is',
+      ),
+    ),
     body,
   );
 
@@ -434,7 +473,9 @@ export function openAnimationPreview(options: AnimationPreviewOptions): { close(
   body.append(h('p', { class: 'muted' }, 'Loading the battle screen…'));
   loadPack()
     .then((loaded) => {
-      matchups = loaded.matchups;
+      targeted = loaded.matchups;
+      field = fieldViews(targeted);
+      matchups = fieldMove ? field : targeted;
       render();
     })
     .catch((error: Error) => {
